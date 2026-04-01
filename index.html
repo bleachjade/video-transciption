@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ThaiSubtitle AI - สร้างซับไตเติล SRT แม่นยำสูง</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .drag-active {
+            border-color: #6366f1 !important;
+            background-color: #e0e7ff !important;
+        }
+        /* Custom Scrollbar for Textarea */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: #c7c7cc; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa; 
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    <path d="M13 8H7"></path>
+                    <path d="M17 12H7"></path>
+                </svg>
+                <h1 class="text-xl font-bold text-gray-900">ThaiSubtitle <span class="text-indigo-600">AI</span></h1>
+            </div>
+            <div class="text-sm text-gray-500">
+                ขับเคลื่อนโดย Local Whisper API
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+        <!-- Notification Box -->
+        <div id="notificationBox" class="hidden rounded-lg p-4 mb-4 text-sm font-medium shadow-sm transition-all duration-300">
+            <div class="flex items-center gap-2">
+                <span id="notificationIcon"></span>
+                <span id="notificationMessage"></span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Left Column: Settings & Upload -->
+            <div class="md:col-span-1 space-y-6">
+                
+                <!-- Settings Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+                        ตั้งค่าระบบ
+                    </h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="endpointUrl" class="block text-sm font-medium text-gray-700 mb-1">Local API Endpoint</label>
+                            <input type="text" id="endpointUrl" value="http://localhost:5001/transcribe" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors text-sm">
+                            <p class="text-xs text-gray-500 mt-1">ถูกบันทึกไว้ในเบราว์เซอร์ของคุณเท่านั้น (ค่าเริ่มต้น: http://localhost:5001/transcribe)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        อัปโหลดวิดีโอ/เสียง
+                    </h2>
+                    
+                    <div id="dropZone" class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:bg-gray-50 transition-colors relative">
+                        <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept="video/mp4,video/webm,video/quicktime,audio/mp3,audio/wav,audio/m4a">
+                        <div class="space-y-2 pointer-events-none">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 mx-auto text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
+                            <p class="text-sm font-medium text-gray-700">ลากไฟล์มาวาง หรือคลิกเพื่อเลือก</p>
+                            <p class="text-xs text-gray-500">MP4, MP3, WAV, M4A (ขนาดไฟล์ขึ้นอยู่กับสเปคเครื่อง)</p>
+                        </div>
+                    </div>
+
+                    <div id="fileInfo" class="hidden mt-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                        <p class="text-sm font-medium text-gray-800 truncate" id="fileName">filename.mp4</p>
+                        <p class="text-xs text-gray-500" id="fileSize">0 MB</p>
+                    </div>
+
+                    <button id="generateBtn" class="w-full mt-5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg transition-colors flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span>สร้างซับไตเติล (SRT)</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Right Column: Result Output -->
+            <div class="md:col-span-2 flex flex-col h-full min-h-[500px]">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col flex-grow overflow-hidden">
+                    
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                        <h2 class="text-lg font-semibold flex items-center gap-2 text-gray-800">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                            ผลลัพธ์ (SRT File)
+                        </h2>
+                        <div class="flex gap-2">
+                            <button id="copyBtn" class="p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="คัดลอกข้อความ">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </button>
+                            <button id="downloadBtn" class="flex items-center gap-1 bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                บันทึก .srt
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-grow relative p-0">
+                        <!-- Loading Overlay -->
+                        <div id="loadingOverlay" class="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 hidden flex-col justify-center items-center p-6 text-center">
+                            <svg class="animate-spin h-10 w-10 text-indigo-600 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <p id="loadingStatus" class="text-indigo-800 font-medium animate-pulse">กำลังเตรียมระบบ...</p>
+                            <p class="text-xs text-gray-500 mt-2">โปรดอย่าปิดหน้าต่างนี้จนกว่าจะเสร็จสิ้น</p>
+                        </div>
+
+                        <!-- Textarea -->
+                        <textarea id="srtOutput" class="w-full h-full min-h-[400px] p-6 resize-none focus:outline-none focus:ring-inset focus:ring-2 focus:ring-indigo-500 font-mono text-sm leading-relaxed text-gray-700 placeholder-gray-400" placeholder="ผลลัพธ์ซับไตเติลจะแสดงที่นี่ คุณสามารถแก้ไขข้อความที่นี่ได้โดยตรงก่อนกดดาวน์โหลด..." spellcheck="false"></textarea>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Elements
+            const endpointInput = document.getElementById('endpointUrl');
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+            const fileInfo = document.getElementById('fileInfo');
+            const fileNameDisplay = document.getElementById('fileName');
+            const fileSizeDisplay = document.getElementById('fileSize');
+            const generateBtn = document.getElementById('generateBtn');
+            const srtOutput = document.getElementById('srtOutput');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            const loadingStatus = document.getElementById('loadingStatus');
+            const notificationBox = document.getElementById('notificationBox');
+            const notificationMessage = document.getElementById('notificationMessage');
+            const notificationIcon = document.getElementById('notificationIcon');
+
+            let selectedFile = null;
+
+            // Initialize
+            const savedEndpoint = localStorage.getItem('local_whisper_endpoint');
+            if (savedEndpoint) {
+                endpointInput.value = savedEndpoint;
+            }
+
+            // Save Endpoint on change
+            endpointInput.addEventListener('input', (e) => {
+                localStorage.setItem('local_whisper_endpoint', e.target.value.trim());
+            });
+
+            // File Drag & Drop
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.add('drag-active'), false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-active'), false);
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                handleFiles(files);
+            });
+
+            fileInput.addEventListener('change', function() {
+                handleFiles(this.files);
+            });
+
+            function handleFiles(files) {
+                if (files.length > 0) {
+                    const file = files[0];
+                    // สำหรับ Local API ไม่จำกัดขนาดไฟล์ที่หน้าเว็บ แต่อาจถูกจำกัดโดย RAM ของเครื่องเซิร์ฟเวอร์
+                    
+                    selectedFile = file;
+                    fileNameDisplay.textContent = file.name;
+                    fileSizeDisplay.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+                    fileInfo.classList.remove('hidden');
+                    
+                    // Reset output
+                    srtOutput.value = '';
+                    downloadBtn.disabled = true;
+                }
+            }
+
+            // Generate Subtitles Action
+            generateBtn.addEventListener('click', async () => {
+                const endpoint = endpointInput.value.trim();
+                
+                if (!endpoint) {
+                    showNotification('กรุณาระบุ URL ของ Local Endpoint ก่อน', 'error');
+                    endpointInput.focus();
+                    return;
+                }
+
+                if (!selectedFile) {
+                    showNotification('กรุณาเลือกไฟล์วิดีโอหรือไฟล์เสียงก่อน', 'error');
+                    return;
+                }
+
+                await processFile(selectedFile, endpoint);
+            });
+
+            async function processFile(file, endpoint) {
+                // UI States
+                generateBtn.disabled = true;
+                loadingOverlay.classList.remove('hidden');
+                loadingOverlay.classList.add('flex');
+                srtOutput.value = '';
+                downloadBtn.disabled = true;
+
+                try {
+                    loadingStatus.textContent = 'กำลังส่งไฟล์ไปที่ Local Whisper API และประมวลผล...';
+                    
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    // ส่งพารามิเตอร์เพิ่มเติม (ขึ้นอยู่กับ API ของคุณ)
+                    formData.append('language', 'th');
+                    formData.append('response_format', 'srt');
+
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                         const errText = await response.text().catch(() => '');
+                         throw new Error(`เซิร์ฟเวอร์ตอบกลับด้วยข้อผิดพลาด ${response.status}: ${errText}`);
+                    }
+
+                    let srtText = await response.text();
+                    
+                    // ป้องกันกรณีที่ API ของคุณตอบกลับมาเป็น JSON (เช่น { "text": "...", "srt": "..." })
+                    try {
+                        const jsonObj = JSON.parse(srtText);
+                        if (jsonObj.srt) srtText = jsonObj.srt;
+                        else if (jsonObj.text) srtText = jsonObj.text;
+                    } catch (e) {
+                        // ไม่ใช่ JSON, ถือว่าเป็น text/srt ตามปกติ
+                    }
+
+                    if (!srtText || srtText.trim() === '') {
+                        throw new Error("API ไม่ได้ส่งข้อความซับไตเติลกลับมา");
+                    }
+                    
+                    // Display success
+                    srtOutput.value = srtText.trim();
+                    downloadBtn.disabled = false;
+                    showNotification('สร้างซับไตเติลด้วย Local Whisper สำเร็จ!', 'success');
+
+                } catch (error) {
+                    console.error('Error:', error);
+                    // เช็ค Error ยอดฮิต: CORS
+                    if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+                        showNotification('ไม่สามารถเชื่อมต่อ Local API ได้ โปรดเช็คว่าเซิร์ฟเวอร์รันอยู่ และเปิดใช้งาน CORS แล้ว', 'error');
+                    } else {
+                        showNotification(`ข้อผิดพลาด: ${error.message}`, 'error');
+                    }
+                } finally {
+                    // Reset UI States
+                    generateBtn.disabled = false;
+                    loadingOverlay.classList.add('hidden');
+                    loadingOverlay.classList.remove('flex');
+                }
+            }
+
+            // Download Action
+            downloadBtn.addEventListener('click', () => {
+                const text = srtOutput.value;
+                if (!text) return;
+
+                const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                
+                // Construct filename (original_name.srt)
+                let originalName = selectedFile ? selectedFile.name : 'subtitle';
+                let srtFilename = originalName.substring(0, originalName.lastIndexOf('.')) || originalName;
+                srtFilename += '.srt';
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = srtFilename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            });
+
+            // Copy Action
+            copyBtn.addEventListener('click', () => {
+                const text = srtOutput.value;
+                if (!text) {
+                    showNotification('ไม่มีข้อความให้คัดลอก', 'error');
+                    return;
+                }
+
+                // Try modern clipboard API first, fallback to execCommand
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        showNotification('คัดลอกข้อความแล้ว', 'success');
+                    }).catch(err => fallbackCopyTextToClipboard(text));
+                } else {
+                    fallbackCopyTextToClipboard(text);
+                }
+            });
+
+            function fallbackCopyTextToClipboard(text) {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                // Avoid scrolling to bottom
+                textArea.style.top = "0";
+                textArea.style.left = "0";
+                textArea.style.position = "fixed";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) showNotification('คัดลอกข้อความแล้ว', 'success');
+                    else showNotification('ไม่สามารถคัดลอกได้', 'error');
+                } catch (err) {
+                    showNotification('เบราว์เซอร์ไม่รองรับการคัดลอกอัตโนมัติ', 'error');
+                }
+                document.body.removeChild(textArea);
+            }
+
+            // Notification System
+            let notificationTimeout;
+            function showNotification(message, type = 'info') {
+                notificationMessage.textContent = message;
+                
+                // Style based on type
+                notificationBox.className = 'rounded-lg p-4 mb-4 text-sm font-medium shadow-sm transition-all duration-300 transform translate-y-0 opacity-100';
+                
+                if (type === 'success') {
+                    notificationBox.classList.add('bg-green-50', 'text-green-800', 'border', 'border-green-200');
+                    notificationIcon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-green-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+                } else if (type === 'error') {
+                    notificationBox.classList.add('bg-red-50', 'text-red-800', 'border', 'border-red-200');
+                    notificationIcon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+                } else {
+                    notificationBox.classList.add('bg-blue-50', 'text-blue-800', 'border', 'border-blue-200');
+                    notificationIcon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
+                }
+
+                notificationBox.classList.remove('hidden');
+
+                clearTimeout(notificationTimeout);
+                notificationTimeout = setTimeout(() => {
+                    notificationBox.classList.add('opacity-0', '-translate-y-2');
+                    setTimeout(() => {
+                        notificationBox.classList.add('hidden');
+                    }, 300);
+                }, 5000);
+            }
+        });
+    </script>
+</body>
+</html>
